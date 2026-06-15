@@ -22,6 +22,7 @@ const Size = jok.j2d.geom.Size;
 const Rectangle = jok.j2d.geom.Rectangle;
 const font = jok.font;
 const zaudio = jok.vendor.zaudio;
+const zgui = jok.vendor.zgui;
 
 /// Application context providing access to all engine functionality.
 ///
@@ -43,6 +44,7 @@ pub const Context = struct {
         deltaSeconds: *const fn (ctx: *anyopaque) f32,
         fps: *const fn (ctx: *anyopaque) f32,
         isMainThread: *const fn (ctx: *anyopaque) bool,
+        fcolors: *const fn (ctx: *anyopaque) *zgui.sdl.FColors,
         window: *const fn (ctx: *anyopaque) jok.Window,
         renderer: *const fn (ctx: *anyopaque) jok.Renderer,
         canvas: *const fn (ctx: *anyopaque) jok.Texture,
@@ -106,6 +108,10 @@ pub const Context = struct {
     /// Whether current thread is main thread
     pub fn isMainThread(self: Context) bool {
         return self.vtable.isMainThread(self.ctx);
+    }
+
+    pub fn fcolors(self: Context) *zgui.sdl.FColors {
+        return self.vtable.fcolors(self.ctx);
     }
 
     /// Get SDL window

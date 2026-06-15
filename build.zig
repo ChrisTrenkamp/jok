@@ -462,7 +462,7 @@ fn getJokLibraryInternal(b: *Build, target: ResolvedTarget, optimize: std.builti
         });
     } else {
         lib = builder.addLibrary(.{
-            .linkage = .static,
+            .linkage = .dynamic,
             .name = "jok",
             .root_module = libmod,
         });

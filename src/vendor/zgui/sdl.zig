@@ -5,15 +5,18 @@ const sdl = jok.vendor.sdl;
 const gui = @import("main.zig");
 const log = std.log.scoped(.jok);
 
-var fcolors: std.array_list.Managed(jok.ColorF) = undefined;
-var fallback_texture: jok.Texture = undefined;
+const FColorsArray = std.array_list.Managed(jok.ColorF);
+pub const FColors = struct {
+    fcolors: FColorsArray,
+    fallback_texture: jok.Texture,
+};
 
 /// Initialize zgui with SDL backend.
 ///
 /// **WARNING: This function is automatically called by jok.Context during initialization.**
 /// **DO NOT call this function directly from game code.**
-pub fn init(ctx: jok.Context, enable_ini_file: bool) void {
-    fcolors = @TypeOf(fcolors).init(ctx.allocator());
+pub fn init(ctx: jok.Context, enable_ini_file: bool) FColors {
+    const fcolors = FColorsArray.init(ctx.allocator());
     gui.init(ctx.allocator(), ctx.io());
 
     const window = ctx.window();
@@ -41,24 +44,28 @@ pub fn init(ctx: jok.Context, enable_ini_file: bool) void {
     // Ensure a non-null texture is available for draw calls that don't specify one.
     // This avoids missing sampler bindings when custom shaders are active.
     const white_px = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF };
-    fallback_texture = ctx.renderer().createTexture(
+    const fallback_texture = ctx.renderer().createTexture(
         .{ .width = 1, .height = 1 },
         &white_px,
         .{ .access = .static },
     ) catch @panic("Create fallback texture failed!");
+    return FColors{
+        .fcolors = fcolors,
+        .fallback_texture = fallback_texture,
+    };
 }
 
 /// Deinitialize zgui and cleanup resources.
 ///
 /// **WARNING: This function is automatically called by jok.Context during cleanup.**
 /// **DO NOT call this function directly from game code.**
-pub fn deinit() void {
-    fallback_texture.destroy();
+pub fn deinit(self: *FColors) void {
+    self.fallback_texture.destroy();
     gui.plot.deinit();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     gui.deinit();
-    fcolors.deinit();
+    self.fcolors.deinit();
 }
 
 pub fn newFrame(ctx: jok.Context) void {
@@ -85,7 +92,7 @@ pub fn processEvent(event: sdl.SDL_Event) bool {
     return ImGui_ImplSDL3_ProcessEvent(&event);
 }
 
-pub fn renderDrawList(ctx: jok.Context, dl: gui.DrawList) void {
+pub fn renderDrawList(self: *FColors, ctx: jok.Context, dl: gui.DrawList) void {
     if (dl.getCmdBufferLength() <= 0) return;
 
     const rd = ctx.renderer();
@@ -103,11 +110,11 @@ pub fn renderDrawList(ctx: jok.Context, dl: gui.DrawList) void {
     const commands = dl.getCmdBufferData()[0..@as(u32, @intCast(dl.getCmdBufferLength()))];
     for (commands) |*cmd| {
         if (cmd.user_callback != null or cmd.elem_count == 0) continue;
-        renderCommand(ctx, dl, cmd);
+        renderCommand(self, ctx, dl, cmd);
     }
 }
 
-inline fn renderCommand(ctx: jok.Context, dl: gui.DrawList, cmd: *const gui.DrawCmd) void {
+inline fn renderCommand(self: *FColors, ctx: jok.Context, dl: gui.DrawList, cmd: *const gui.DrawCmd) void {
     const rd = ctx.renderer();
     const csz = ctx.getCanvasSize();
     const vs_ptr = dl.getVertexBufferData();
@@ -127,14 +134,14 @@ inline fn renderCommand(ctx: jok.Context, dl: gui.DrawList, cmd: *const gui.Draw
     // https://github.com/libsdl-org/SDL/issues/9009
     const vptr: [*]gui.DrawVert = vs_ptr + @as(usize, cmd.vtx_offset);
     const vcount: usize = @intCast(@as(u32, @intCast(vs_count)) - cmd.vtx_offset);
-    fcolors.ensureTotalCapacity(vcount) catch |err| {
+    self.fcolors.ensureTotalCapacity(vcount) catch |err| {
         log.err("Allocate memory for internal colors array failed: {s}", .{@errorName(err)});
         return;
     };
-    fcolors.clearRetainingCapacity();
+    self.fcolors.clearRetainingCapacity();
     var i: usize = 0;
     while (i < vcount) : (i += 1) {
-        fcolors.appendAssumeCapacity(jok.ColorF.fromInternalColor(vptr[i].color));
+        self.fcolors.appendAssumeCapacity(jok.ColorF.fromInternalColor(vptr[i].color));
     }
 
     // Bind texture and draw
@@ -144,12 +151,12 @@ inline fn renderCommand(ctx: jok.Context, dl: gui.DrawList, cmd: *const gui.Draw
     const texture: ?jok.Texture = if (@intFromEnum(cmd.texture_ref.tex_id) != 0)
         .{ .ptr = @ptrFromInt(@as(usize, @intCast(@intFromEnum(cmd.texture_ref.tex_id)))) }
     else
-        fallback_texture;
+        self.fallback_texture;
     rd.drawTrianglesRaw(
         texture,
         @ptrFromInt(@intFromPtr(vptr) + @offsetOf(gui.DrawVert, "pos")),
         @sizeOf(gui.DrawVert),
-        fcolors.items.ptr,
+        self.fcolors.items.ptr,
         @sizeOf(jok.ColorF),
         @ptrFromInt(@intFromPtr(vptr) + @offsetOf(gui.DrawVert, "uv")),
         @sizeOf(gui.DrawVert),

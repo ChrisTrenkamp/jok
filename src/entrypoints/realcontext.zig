@@ -50,6 +50,8 @@ pub fn JokContext(comptime cfg: config.Config) type {
         // Application Context
         _ctx: jok.Context = undefined,
 
+        _fcolors: zgui.sdl.FColors = undefined,
+
         // Is running
         _running: bool = true,
 
@@ -136,7 +138,7 @@ pub fn JokContext(comptime cfg: config.Config) type {
             try self.initSDL();
 
             // Init zgui
-            zgui.sdl.init(self._ctx, cfg.jok_imgui_ini_file);
+            self._fcolors = zgui.sdl.init(self._ctx, cfg.jok_imgui_ini_file);
 
             // Init audio engine
             self._audio_engine = try zaudio.sdl.init(self._ctx);
@@ -179,7 +181,7 @@ pub fn JokContext(comptime cfg: config.Config) type {
             zaudio.sdl.deinit();
 
             // Destroy zgui
-            zgui.sdl.deinit();
+            zgui.sdl.deinit(&self._fcolors);
 
             // Destroy window and renderer
             self.deinitSDL();
@@ -619,6 +621,7 @@ pub fn JokContext(comptime cfg: config.Config) type {
                     .deltaSeconds = deltaSeconds,
                     .fps = fps,
                     .isMainThread = isMainThread,
+                    .fcolors = fcolors,
                     .window = window,
                     .renderer = renderer,
                     .canvas = canvas,
@@ -743,6 +746,11 @@ pub fn JokContext(comptime cfg: config.Config) type {
         pub fn isMainThread(ptr: *anyopaque) bool {
             const self: *@This() = @ptrCast(@alignCast(ptr));
             return self._main_thread_id == std.Thread.getCurrentId();
+        }
+
+        pub fn fcolors(ptr: *anyopaque) *zgui.sdl.FColors {
+            const self: *@This() = @ptrCast(@alignCast(ptr));
+            return &self._fcolors;
         }
 
         /// Get SDL window

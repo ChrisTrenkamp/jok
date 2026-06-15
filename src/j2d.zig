@@ -125,6 +125,7 @@ pub const Batch = struct {
     reclaimer: BatchReclaimer = undefined,
     is_submitted: bool = false,
     ctx: jok.Context,
+    fcolors: *zgui.sdl.FColors,
     draw_list: zgui.DrawList,
     draw_commands: std.array_list.Managed(internal._DrawCmd),
     trs_stack: std.array_list.Managed(AffineTransform),
@@ -141,6 +142,7 @@ pub const Batch = struct {
     fn init(_ctx: jok.Context) Batch {
         return .{
             .ctx = _ctx,
+            .fcolors = _ctx.fcolors(),
             .draw_list = zgui.createDrawList(),
             .draw_commands = .init(_ctx.allocator()),
             .trs_stack = .init(_ctx.allocator()),
@@ -310,9 +312,9 @@ pub const Batch = struct {
                 log.err("Apply custom shader failed: {s}", .{@errorName(err)});
             };
             defer rd.setShader(null) catch {};
-            zgui.sdl.renderDrawList(self.ctx, self.draw_list);
+            zgui.sdl.renderDrawList(self.fcolors, self.ctx, self.draw_list);
         } else {
-            zgui.sdl.renderDrawList(self.ctx, self.draw_list);
+            zgui.sdl.renderDrawList(self.fcolors, self.ctx, self.draw_list);
         }
     }
 
